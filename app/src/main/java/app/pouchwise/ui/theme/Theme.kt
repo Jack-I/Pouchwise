@@ -81,9 +81,9 @@ object AppColors {
     val felt: List<Color> @Composable get() = listOf(
         MaterialTheme.colorScheme.outline, nicotine.copy(alpha = 0.5f), nicotine, Color(0xFFFB8C00),
     )
-    /** Tile colours for the seven day levels, best to worst: a hue apart each, so neighbours do not blur. */
+    /** Tile colours by day level, CLEAN first; within the limit the green is darker the less was used. */
     val garden = listOf(
-        Color(0xFF0277BD), Color(0xFF00897B), Color(0xFF7CB342), Color(0xFFFDD835),
+        Color(0xFF0277BD), Color(0xFF1B5E20), Color(0xFF388E3C), Color(0xFF66BB6A),
         Color(0xFFFB8C00), Color(0xFFE53935), Color(0xFF8E24AA),
     )
 }
