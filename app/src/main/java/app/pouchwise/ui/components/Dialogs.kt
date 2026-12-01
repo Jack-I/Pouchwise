@@ -305,7 +305,12 @@ private fun ColorGrid(selected: Int, onSelect: (Int) -> Unit) {
                             .aspectRatio(1f)
                             .clip(CircleShape)
                             .background(color)
-                            .then(if (i == selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                            .then(
+                                if (i == selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                else if (needsEdge(color, MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                                    Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                } else Modifier,
+                            )
                             .clickable { onSelect(i) },
                         contentAlignment = Alignment.Center,
                     ) {

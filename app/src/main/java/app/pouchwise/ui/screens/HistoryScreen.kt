@@ -434,6 +434,7 @@ private fun DayGrid(
                                 if (level == GardenLevel.EMPTY) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (day > today) 0.35f else 0.8f)
                                 else tile,
                             )
+                            .then(if (level.overLimit) Modifier.overLimitCorner(tile, 0.4f) else Modifier)
                             .then(
                                 if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(10.dp))
                                 else if (isToday) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
@@ -472,7 +473,11 @@ private fun ColourLegend() {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         GardenLevel.entries.filter { it != GardenLevel.EMPTY }.forEach { lvl ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(gardenColor(lvl, card)))
+                val swatch = gardenColor(lvl, card)
+                Box(
+                    Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(swatch)
+                        .then(if (lvl.overLimit) Modifier.overLimitCorner(swatch, 0.5f) else Modifier),
+                )
                 Spacer(Modifier.width(4.dp))
                 Text(lvl.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

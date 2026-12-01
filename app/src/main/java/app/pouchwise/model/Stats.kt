@@ -28,6 +28,8 @@ enum class GardenLevel(val emoji: String, val label: String) {
     SAD("😞", "≤150%"),
     FAR_OVER("🤢", ">150%");
 
+    val overLimit: Boolean get() = this >= OVER
+
     companion object {
         fun of(stat: DayStat?): GardenLevel {
             if (stat == null || !stat.hasData) return EMPTY

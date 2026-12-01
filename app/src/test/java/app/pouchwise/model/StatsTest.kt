@@ -27,6 +27,14 @@ class StatsTest {
     }
 
     @Test
+    fun onlyTheLevelsOverTheLimitCountAsOver() {
+        assertEquals(
+            listOf(GardenLevel.OVER, GardenLevel.SAD, GardenLevel.FAR_OVER),
+            GardenLevel.entries.filter { it.overLimit },
+        )
+    }
+
+    @Test
     fun pastDaysAreJudgedByThePlanOfTheirDay() {
         val day = 20_000L
         val s = Settings(limitMode = LimitMode.COUNT, dailyLimitCount = 6) // the limit set today

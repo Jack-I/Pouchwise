@@ -22,9 +22,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.colorResource
@@ -192,7 +194,11 @@ fun StepperRow(
 
 @Composable
 fun ColorDot(color: Color, size: Int = 12) {
-    Box(Modifier.size(size.dp).clip(CircleShape).background(color))
+    val edge = needsEdge(color, MaterialTheme.colorScheme.surfaceVariant)
+    Box(
+        Modifier.size(size.dp).clip(CircleShape).background(color)
+            .then(if (edge) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape) else Modifier),
+    )
 }
 
 @Composable
@@ -257,6 +263,26 @@ fun gardenColor(level: GardenLevel, under: Color): Color {
 
 /** Near-black or white, whichever reads better on [fill]. */
 fun contentColorOn(fill: Color): Color = if (fill.luminance() > 0.2f) Color(0xFF111827) else Color.White
+
+/** Whether a pouch colour needs a hairline to show on [background], as white does on a light card. */
+fun needsEdge(color: Color, background: Color): Boolean {
+    val a = color.luminance()
+    val b = background.luminance()
+    return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f) < 1.6f
+}
+
+/** History's mark on a day over the limit, so it reads without colour vision: the top right corner turned down. */
+fun Modifier.overLimitCorner(fill: Color, share: Float): Modifier = drawWithCache {
+    val side = size.minDimension * share
+    val corner = Path().apply {
+        moveTo(size.width - side, 0f)
+        lineTo(size.width, 0f)
+        lineTo(size.width, side)
+        close()
+    }
+    val color = contentColorOn(fill).copy(alpha = 0.85f)
+    onDrawBehind { drawPath(corner, color) }
+}
 
 @Composable
 fun BigEmoji(text: String, size: Int) {
