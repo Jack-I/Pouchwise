@@ -10,3 +10,9 @@ internal fun oklabDistance(x: Color, y: Color): Float {
     val (l2, a2, b2) = y.convert(ColorSpaces.Oklab)
     return sqrt((l1 - l2) * (l1 - l2) + (a1 - a2) * (a1 - a2) + (b1 - b2) * (b1 - b2))
 }
+
+/** How far a colour is from grey in OKLab. */
+internal fun oklabChroma(c: Color): Float {
+    val (_, a, b) = c.convert(ColorSpaces.Oklab)
+    return sqrt(a * a + b * b)
+}

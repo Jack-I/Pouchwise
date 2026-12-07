@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import app.pouchwise.model.ThemeMode
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = Color(0xFF1E88E5),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFDCEBFB),
@@ -41,7 +41,7 @@ private val LightColors = lightColorScheme(
     outlineVariant = Color(0xFFE1E8F2),
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = Color(0xFF64B5F6),
     onPrimary = Color(0xFF062B4F),
     primaryContainer = Color(0xFF1A3A5C),

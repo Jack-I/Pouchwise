@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
@@ -394,6 +395,7 @@ private fun DayGrid(
     onSelect: (Long) -> Unit,
 ) {
     val card = MaterialTheme.colorScheme.surfaceVariant
+    val cornerShare = dayCornerShare(LocalDensity.current.fontScale)
     val locale = Locale.getDefault()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row {
@@ -425,6 +427,7 @@ private fun DayGrid(
                     val selected = day == selectedDay
                     val showNumbers = stat != null && stat.hasData
                     val tile = gardenColor(level, card)
+                    val ring = if (selected) MaterialTheme.colorScheme.onSurface else if (isToday) MaterialTheme.colorScheme.primary else null
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -434,12 +437,8 @@ private fun DayGrid(
                                 if (level == GardenLevel.EMPTY) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (day > today) 0.35f else 0.8f)
                                 else tile,
                             )
-                            .then(if (level.overLimit) Modifier.overLimitCorner(tile, 0.4f) else Modifier)
-                            .then(
-                                if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(10.dp))
-                                else if (isToday) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
-                                else Modifier,
-                            )
+                            .then(if (ring != null) Modifier.dayRing(ring, card, RoundedCornerShape(10.dp)) else Modifier)
+                            .then(if (level.overLimit) Modifier.overLimitCorner(tile, cornerShare) else Modifier)
                             .then(if (day <= today) Modifier.clickable { onSelect(day) } else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {

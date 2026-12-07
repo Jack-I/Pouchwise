@@ -1,5 +1,7 @@
 package app.pouchwise.model
 
+import app.pouchwise.data.Felt
+import app.pouchwise.data.FeltMark
 import app.pouchwise.data.LogEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -84,5 +86,27 @@ class PullOutTest {
         val saved = PouchTiming.corrected(opened, opened, start - 5 * min, 25 * min, s)
         assertEquals(start - 5 * min, saved.timestamp)
         assertEquals(start + 20 * min, saved.endTimestamp)
+    }
+
+    @Test
+    fun aRecalledAnswerOnAPouchPutBackStaysWhereItIs() {
+        // Pulled out by mistake 5 min in; an answer given 35 min later was kept there, as recalled.
+        val out = LogEntry(id = 1, pouchTypeId = 1, timestamp = start, strengthMg = 6.0, endTimestamp = start + 5 * min, pouchMinutes = 60)
+        val mark = FeltMark(id = 3, entryId = 1, level = Felt.HIT.level, atMs = start + 5 * min, recalled = true)
+        // Still in puts the pouch back: it counts as out only at 60 min.
+        val back = PouchTiming.corrected(out, out, start, null, s)
+        val kept = PouchTiming.placeAnswer(mark, back, s, start + 45 * min)
+        assertEquals(mark.copy(recalled = false), kept)
+        assertEquals(kept, PouchTiming.placeAnswer(kept, back, s, start + 2 * 60 * min))
+        // One still kept as recalled once that is behind now is about the pouch again.
+        assertEquals(mark.copy(atMs = start + 60 * min), PouchTiming.placeAnswer(mark, back, s, start + 2 * 60 * min))
+    }
+
+    @Test
+    fun noAnswerIsKeptLaterThanNow() {
+        // From a backup made on a phone whose clock ran ahead; here the pouch is still in.
+        val inNow = LogEntry(id = 1, pouchTypeId = 1, timestamp = start, strengthMg = 6.0, pouchMinutes = 60)
+        val ahead = FeltMark(id = 3, entryId = 1, level = Felt.HIT.level, atMs = start + 70 * min, recalled = true)
+        assertEquals(ahead.copy(atMs = start + 45 * min, recalled = false), PouchTiming.placeAnswer(ahead, inNow, s, start + 45 * min))
     }
 }

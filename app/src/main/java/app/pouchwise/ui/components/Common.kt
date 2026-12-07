@@ -27,7 +27,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.imageResource
@@ -283,6 +286,25 @@ fun Modifier.overLimitCorner(fill: Color, share: Float): Modifier = drawWithCach
     val color = contentColorOn(fill).copy(alpha = 0.85f)
     onDrawBehind { drawPath(corner, color) }
 }
+
+/**
+ * Today's or the selected day's ring on a tile clipped to [shape], kept off the tile by a band of [gap] so it shows
+ * whatever the tile's colour. The band lies under what comes after it in the chain, so put the over-limit corner after.
+ */
+fun Modifier.dayRing(ring: Color, gap: Color, shape: Shape): Modifier = drawWithCache {
+    val edge = shape.createOutline(size, layoutDirection, this)
+    // A stroke is centred on the edge; the clip keeps its inner half.
+    val band = Stroke(7.dp.toPx())
+    val line = Stroke(4.dp.toPx())
+    onDrawWithContent {
+        drawOutline(edge, gap, style = band)
+        drawContent()
+        drawOutline(edge, ring, style = line)
+    }
+}
+
+/** The corner's share of a day tile; the numbers grow with the font and the tile does not. */
+fun dayCornerShare(fontScale: Float): Float = 0.4f / fontScale.coerceAtLeast(1f)
 
 @Composable
 fun BigEmoji(text: String, size: Int) {

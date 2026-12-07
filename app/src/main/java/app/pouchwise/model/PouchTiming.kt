@@ -81,12 +81,15 @@ object PouchTiming {
     fun recalledAt(atMs: Long, recalled: Boolean, outMs: Long): Long? = outMs.takeIf { recalled || atMs > it + RECALL_AFTER_MS }
 
     /**
-     * A felt answer as it is kept: never before its pouch went in (a corrected start can pass it), and one given long
-     * after the pouch came out counts at its pull-out, marked as recalled.
+     * A felt answer as it is kept: never before its pouch went in (a corrected start can pass it) or after [nowMs], and
+     * one given long after the pouch came out counts at its pull-out, marked as recalled. Until that pull-out is behind
+     * now (a pouch put back in), none counts there: each stays where it is.
      */
-    fun placeAnswer(mark: FeltMark, e: LogEntry, s: Settings): FeltMark {
-        val placed = if (mark.atMs < e.timestamp) mark.copy(atMs = e.timestamp) else mark
-        return recalledAt(placed.atMs, placed.recalled, outMs(e, s))?.let { placed.copy(atMs = it, recalled = true) } ?: placed
+    fun placeAnswer(mark: FeltMark, e: LogEntry, s: Settings, nowMs: Long): FeltMark {
+        val placed = mark.copy(atMs = mark.atMs.coerceIn(e.timestamp, maxOf(e.timestamp, nowMs)))
+        val out = outMs(e, s)
+        if (out > nowMs) return placed.copy(recalled = false)
+        return recalledAt(placed.atMs, placed.recalled, out)?.let { placed.copy(atMs = it, recalled = true) } ?: placed
     }
 
     /** Marks the pouch as taken out now. */

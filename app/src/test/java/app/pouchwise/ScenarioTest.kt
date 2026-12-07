@@ -107,8 +107,9 @@ class ScenarioTest {
         entries[20] = PouchTiming.withTimes(fixed, fixed.timestamp - 10 * min, 25 * min, s)
         val live = FeltMark(entryId = entries[5].id, level = Felt.HIT.level, atMs = entries[5].timestamp + 4 * min)
         val next = FeltMark(entryId = entries[5].id, level = Felt.OVERWHELM.level, atMs = entries[5].timestamp + 20 * min)
+        val askedAt = entries[30].timestamp + 2 * 24 * 60 * min
         val fromMemory = PouchTiming.placeAnswer(
-            FeltMark(entryId = entries[30].id, level = Felt.NOTHING.level, atMs = entries[30].timestamp + 2 * 24 * 60 * min), entries[30], s,
+            FeltMark(entryId = entries[30].id, level = Felt.NOTHING.level, atMs = askedAt), entries[30], s, askedAt,
         )
         val marks = listOf(live, next, fromMemory)
         assertTrue(fromMemory.recalled)

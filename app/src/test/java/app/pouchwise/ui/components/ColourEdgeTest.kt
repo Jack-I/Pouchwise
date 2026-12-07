@@ -1,13 +1,15 @@
 package app.pouchwise.ui.components
 
 import androidx.compose.ui.graphics.Color
+import app.pouchwise.ui.theme.DarkColors
+import app.pouchwise.ui.theme.LightColors
 import app.pouchwise.ui.theme.PouchPalette
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColourEdgeTest {
-    private val lightDialog = Color(0xFFEAF0F8)
+    private val lightDialog = LightColors.surfaceContainerHigh
 
     @Test
     fun aPaleColourGetsAnEdgeOnALightBackground() {
@@ -18,7 +20,7 @@ class ColourEdgeTest {
 
     @Test
     fun noPouchColourGetsAnEdgeInTheDarkTheme() {
-        listOf(Color(0xFF1F2A3F), Color(0xFF1B2537)).forEach { bg ->
+        listOf(DarkColors.surfaceContainerHigh, DarkColors.surfaceVariant).forEach { bg ->
             PouchPalette.forEach { assertFalse("$it on $bg", needsEdge(it, bg)) }
         }
     }

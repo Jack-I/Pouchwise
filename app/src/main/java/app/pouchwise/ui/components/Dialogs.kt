@@ -468,7 +468,16 @@ fun EntryDialog(
                     Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.height(16.dp))
-                PouchTimesFields(start, { pickTime = true }, stillIn, { stillIn = it }, minutesText, initialMinutes, { minutesText = it }, line)
+                PouchTimesFields(
+                    startMs = start,
+                    onPickStart = { pickTime = true },
+                    stillIn = stillIn,
+                    onStillIn = { stillIn = it },
+                    minutesText = minutesText,
+                    minutesFallback = initialMinutes,
+                    onMinutes = { minutesText = it },
+                    line = line,
+                )
                 Spacer(Modifier.height(14.dp))
                 FeltAnswers(answers, start, line?.pastOutMs) { answers = it }
             }
@@ -659,7 +668,16 @@ fun ForgottenPouchDialog(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                PouchTimesFields(start, { pickTime = true }, stillIn, { stillIn = it }, minutesText, pouchMinutes, { minutesText = it }, line)
+                PouchTimesFields(
+                    startMs = start,
+                    onPickStart = { pickTime = true },
+                    stillIn = stillIn,
+                    onStillIn = { stillIn = it },
+                    minutesText = minutesText,
+                    minutesFallback = pouchMinutes,
+                    onMinutes = { minutesText = it },
+                    line = line,
+                )
                 Spacer(Modifier.height(14.dp))
                 FeltAnswers(answers, start, line?.pastOutMs) { answers = it }
             }

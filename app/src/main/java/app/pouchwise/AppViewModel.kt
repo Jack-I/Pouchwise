@@ -162,9 +162,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun logForgottenPouch(type: PouchType, startMs: Long, durationMs: Long?, marks: List<FeltMark>) = viewModelScope.launch {
         val s = settingsRepo.settings.first()
         val entry = PouchTiming.loggedAfterwards(PouchLog.entry(dao, type, startMs, s), durationMs, s)
+        val now = System.currentTimeMillis()
         db.withTransaction {
             val saved = entry.copy(id = dao.insertEntry(entry))
-            dao.insertFeltMarks(marks.map { PouchTiming.placeAnswer(it.copy(id = 0, entryId = saved.id), saved, s) })
+            dao.insertFeltMarks(marks.map { PouchTiming.placeAnswer(it.copy(id = 0, entryId = saved.id), saved, s, now) })
         }
         refreshWidgets()
     }
@@ -193,9 +194,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // The row as it is now: the pouch may have been pulled out from a widget while the dialog was open.
             val current = dao.entryById(entry.id) ?: return@withTransaction
             val moved = PouchTiming.corrected(entry, current, newStartMs, durationMs, s)
+            val now = System.currentTimeMillis()
             dao.updateEntry(moved)
             dao.deleteFeltMarksOf(entry.id)
-            dao.insertFeltMarks(marks.map { PouchTiming.placeAnswer(it.copy(id = 0, entryId = entry.id), moved, s) })
+            dao.insertFeltMarks(marks.map { PouchTiming.placeAnswer(it.copy(id = 0, entryId = entry.id), moved, s, now) })
         }
         refreshWidgets()
     }
@@ -309,7 +311,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val plans = contents.plans.ifEmpty { listOf(PlanHistory.versionOf(imported, fromDay = 0L)) }
         val entriesById = entries.associateBy { it.id }
-        val marks = contents.feltMarks.map { PouchTiming.placeAnswer(it, entriesById.getValue(it.entryId), imported) }
+        val now = System.currentTimeMillis()
+        val marks = contents.feltMarks.map { PouchTiming.placeAnswer(it, entriesById.getValue(it.entryId), imported, now) }
         val ok = runCatching {
             db.withTransaction {
                 dao.deleteAllFeltMarks()
