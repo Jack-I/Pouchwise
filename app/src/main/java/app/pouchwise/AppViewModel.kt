@@ -158,16 +158,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshWidgets()
     }
 
-    /**
-     * A pouch logged afterwards, with its felt answers: in at [startMs] for [durationMs]; one that has not come out by now
-     * stays in until then.
-     */
-    fun logForgottenPouch(type: PouchType, startMs: Long, durationMs: Long, marks: List<FeltMark>) = viewModelScope.launch {
+    /** A pouch logged afterwards, with its felt answers: in at [startMs], still in when [durationMs] is null. */
+    fun logForgottenPouch(type: PouchType, startMs: Long, durationMs: Long?, marks: List<FeltMark>) = viewModelScope.launch {
         val s = settingsRepo.settings.first()
-        val entry = PouchLog.entry(dao, type, startMs, s).let {
-            if (startMs + durationMs <= System.currentTimeMillis()) PouchTiming.withTimes(it, startMs, durationMs, s)
-            else it.copy(pouchMinutes = ((durationMs + 59_999L) / 60_000L).toInt())
-        }
+        val entry = PouchTiming.loggedAfterwards(PouchLog.entry(dao, type, startMs, s), durationMs, s)
         db.withTransaction {
             val saved = entry.copy(id = dao.insertEntry(entry))
             dao.insertFeltMarks(marks.map { PouchTiming.placeAnswer(it.copy(id = 0, entryId = saved.id), saved, s) })
@@ -190,16 +184,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * A hand correction: when the pouch went in, how long it stayed ([durationMs] is null while it is still in)
-     * and its felt answers, which replace the stored ones.
+     * A hand correction of [entry] as the window showed it: when the pouch went in, how long it stayed ([durationMs] is
+     * null for still in) and its felt answers, which replace the stored ones.
      */
     fun editEntry(entry: LogEntry, newStartMs: Long, durationMs: Long?, marks: List<FeltMark>) = viewModelScope.launch {
         val s = settingsRepo.settings.first()
         db.withTransaction {
             // The row as it is now: the pouch may have been pulled out from a widget while the dialog was open.
             val current = dao.entryById(entry.id) ?: return@withTransaction
-            val moved = if (durationMs == null) PouchTiming.withNewStart(current, newStartMs, s)
-                        else PouchTiming.withTimes(current, newStartMs, durationMs, s)
+            val moved = PouchTiming.corrected(entry, current, newStartMs, durationMs, s)
             dao.updateEntry(moved)
             dao.deleteFeltMarksOf(entry.id)
             dao.insertFeltMarks(marks.map { PouchTiming.placeAnswer(it.copy(id = 0, entryId = entry.id), moved, s) })

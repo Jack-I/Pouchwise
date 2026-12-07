@@ -1,0 +1,88 @@
+package app.pouchwise.model
+
+import app.pouchwise.data.LogEntry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PullOutTest {
+    private val s = Settings() // pouch time 30 min
+    private val start = 1_000_000_000L
+    private val min = 60_000L
+
+    @Test
+    fun aPouchStillInCountsAsOutAfterItsPouchTime() {
+        assertEquals(PullOutLine.ComesOut(start + 45 * min, passed = false), PouchTiming.pullOutLine(start, null, 45, start + 15 * min))
+        // Tossed in longer ago than its pouch time: it has counted as out already.
+        assertEquals(PullOutLine.ComesOut(start + 45 * min, passed = true), PouchTiming.pullOutLine(start, null, 45, start + 50 * min))
+        assertEquals(PullOutLine.ComesOut(start + 45 * min, passed = true), PouchTiming.pullOutLine(start, null, 45, start + 45 * min))
+    }
+
+    @Test
+    fun aPullOutLaterThanNowIsShownAsSuch() {
+        assertEquals(PullOutLine.PulledOut(start + 35 * min), PouchTiming.pullOutLine(start, 35 * min, 45, start + 40 * min))
+        assertEquals(PullOutLine.PulledOut(start + 35 * min), PouchTiming.pullOutLine(start, 35 * min, 45, start + 35 * min))
+        assertEquals(PullOutLine.AfterNow(start + 45 * min), PouchTiming.pullOutLine(start, 45 * min, 45, start + 15 * min))
+    }
+
+    @Test
+    fun feltAnswersSeeThePullOutOnlyOnceItIsBehindNow() {
+        assertEquals(start + 35 * min, PullOutLine.PulledOut(start + 35 * min).pastOutMs)
+        assertEquals(start + 45 * min, PullOutLine.ComesOut(start + 45 * min, passed = true).pastOutMs)
+        assertNull(PullOutLine.ComesOut(start + 45 * min, passed = false).pastOutMs)
+        assertNull(PullOutLine.AfterNow(start + 45 * min).pastOutMs)
+    }
+
+    @Test
+    fun minutesSoFarAreWholeAndWithinThePouchLimits() {
+        assertEquals(15, PouchTiming.minutesIn(start, start + 15 * min + 40_000))
+        assertEquals(1, PouchTiming.minutesIn(start, start + 20_000))
+        assertEquals(PouchTiming.MAX_POUCH_MINUTES, PouchTiming.minutesIn(start, start + 200 * min))
+    }
+
+    @Test
+    fun aForgottenPouchStillInKeepsNoEndAndThePouchTimeOfTheSettings() {
+        val e = PouchTiming.newEntry(1, 6.0, 0.05, start, s)
+        val stillIn = PouchTiming.loggedAfterwards(e, null, s)
+        assertNull(stillIn.endTimestamp)
+        assertEquals(30, stillIn.pouchMinutes)
+        assertEquals(start, stillIn.timestamp)
+    }
+
+    @Test
+    fun aForgottenPouchPulledOutStayedItsMinutes() {
+        val e = PouchTiming.newEntry(1, 6.0, 0.05, start, s)
+        val out = PouchTiming.loggedAfterwards(e, 40 * min, s)
+        assertEquals(start + 40 * min, out.endTimestamp)
+        // Longer than its pouch time: that grows too, so the dose is not cut back.
+        assertEquals(40, out.pouchMinutes)
+    }
+
+    @Test
+    fun aPouchPulledOutByMistakeGoesBackIn() {
+        // Pulled out from the widget 2 min after it went in; it is still in. Its own pouch time stays.
+        val out = LogEntry(id = 1, pouchTypeId = 1, timestamp = start, strengthMg = 6.0, endTimestamp = start + 2 * min, pouchMinutes = 40)
+        val back = PouchTiming.corrected(out, out, start - 5 * min, null, s)
+        assertNull(back.endTimestamp)
+        assertEquals(start - 5 * min, back.timestamp)
+        assertEquals(40, back.pouchMinutes)
+    }
+
+    @Test
+    fun aPullOutMadeWhileTheWindowWasOpenStays() {
+        // The window opened on a pouch in the mouth; the widget pulled it out before Save.
+        val opened = LogEntry(id = 1, pouchTypeId = 1, timestamp = start, strengthMg = 6.0, pouchMinutes = 30)
+        val current = opened.copy(endTimestamp = start + 20 * min)
+        val saved = PouchTiming.corrected(opened, current, start - 5 * min, null, s)
+        assertEquals(start + 20 * min, saved.endTimestamp)
+        assertEquals(start - 5 * min, saved.timestamp)
+    }
+
+    @Test
+    fun aPouchCorrectedAsPulledOutStayedItsMinutes() {
+        val opened = LogEntry(id = 1, pouchTypeId = 1, timestamp = start, strengthMg = 6.0, pouchMinutes = 30)
+        val saved = PouchTiming.corrected(opened, opened, start - 5 * min, 25 * min, s)
+        assertEquals(start - 5 * min, saved.timestamp)
+        assertEquals(start + 20 * min, saved.endTimestamp)
+    }
+}

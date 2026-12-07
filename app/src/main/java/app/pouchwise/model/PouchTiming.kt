@@ -125,4 +125,50 @@ object PouchTiming {
         val newDay = DayKeys.epochDay(newStartMs, s.dayStartHour)
         return if (e.day != null && DayKeys.epochDay(e.timestamp, s.dayStartHour) == newDay) e.day else newDay
     }
+
+    /** The line under a pouch window's fields; [durationMs] is null while the pouch is still in. */
+    fun pullOutLine(startMs: Long, durationMs: Long?, pouchMinutes: Int, nowMs: Long): PullOutLine {
+        if (durationMs == null) {
+            val at = startMs + pouchMinutes * 60_000L
+            return PullOutLine.ComesOut(at, passed = at <= nowMs)
+        }
+        val at = startMs + durationMs
+        return if (at <= nowMs) PullOutLine.PulledOut(at) else PullOutLine.AfterNow(at)
+    }
+
+    /** Whole minutes in by [nowMs], within what a pouch can stay. */
+    fun minutesIn(startMs: Long, nowMs: Long): Int = ((nowMs - startMs) / 60_000L).coerceIn(1L, MAX_POUCH_MINUTES.toLong()).toInt()
+
+    /** A pouch logged afterwards: [e] as made at its toss-in, out after [durationMs] unless that is null. */
+    fun loggedAfterwards(e: LogEntry, durationMs: Long?, s: Settings): LogEntry =
+        durationMs?.let { withTimes(e, e.timestamp, it, s) } ?: e
+
+    /**
+     * A correction from a window opened on [opened], applied to [current], the row as it is now. Still in puts a pouch
+     * the window opened pulled out back in; otherwise a pull-out made elsewhere while the window was open stays.
+     */
+    fun corrected(opened: LogEntry, current: LogEntry, newStartMs: Long, durationMs: Long?, s: Settings): LogEntry = when {
+        durationMs != null -> withTimes(current, newStartMs, durationMs, s)
+        opened.endTimestamp != null -> withNewStart(current.copy(endTimestamp = null), newStartMs, s)
+        else -> withNewStart(current, newStartMs, s)
+    }
+}
+
+/** What a pouch window says about the pull-out; [pastOutMs] is the pull-out once it is behind now. */
+sealed interface PullOutLine {
+    val pastOutMs: Long?
+
+    /** Still in: counts as out at [atMs] unless pulled out sooner. */
+    data class ComesOut(val atMs: Long, val passed: Boolean) : PullOutLine {
+        override val pastOutMs: Long? get() = atMs.takeIf { passed }
+    }
+
+    data class PulledOut(val atMs: Long) : PullOutLine {
+        override val pastOutMs: Long? get() = atMs
+    }
+
+    /** A pull-out later than now, which cannot be saved. */
+    data class AfterNow(val atMs: Long) : PullOutLine {
+        override val pastOutMs: Long? get() = null
+    }
 }

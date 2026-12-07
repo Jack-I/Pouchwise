@@ -264,7 +264,7 @@ fun TrackScreen(vm: AppViewModel, onEditPouches: () -> Unit) {
         ForgottenPouchDialog(
             types = active,
             initialTypeId = forgottenTypeId,
-            defaultMinutes = PouchTiming.newPouchMinutes(settings),
+            pouchMinutes = PouchTiming.newPouchMinutes(settings),
             onDismiss = { forgottenOpen = false },
             onSave = { type, start, duration, marks ->
                 vm.logForgottenPouch(type, start, duration, marks)
@@ -282,6 +282,7 @@ fun TrackScreen(vm: AppViewModel, onEditPouches: () -> Unit) {
             color = pouchColor(type?.colorIndex ?: 0),
             startMs = e.timestamp,
             durationMs = if (stillIn) null else PouchTiming.effectiveDurationMs(e, settings),
+            pouchMinutes = PouchTiming.pouchMinutes(e, settings),
             marks = feltMarks[e.id].orEmpty(),
             onDismiss = { editEntry = null },
             onSave = { start, duration, marks ->
