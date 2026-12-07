@@ -1,0 +1,17 @@
+Pouchwise is a small log for nicotine pouches. Everything stays on your phone.
+
+• Track: tap + when a pouch goes in and Pull out when it comes out. The Today card shows what is left of today's limit and the nicotine in your body now. Forgot one? Add it later, still in or already out.
+
+• Plan: a fixed daily limit, or a taper from where you are now to where you want to be by a date. Going over never blocks logging: the day is marked and the record stays honest. With the tolerance plan on, the app shows when the next pouch is better after.
+
+• Body: an estimate of the nicotine and cotinine in your body, a chart through your history and the forecast, and your levels next to levels measured in studies, with links to the sources.
+
+• History: five weeks of day tiles coloured by how much of the limit you used, streaks, daily bars, patterns by hour and weekday, how pouches felt, and spending.
+
+• Widgets: a ring and a counter with toss-in and pull-out buttons for the home screen, and a widget for the cover screen of a Galaxy Z Flip.
+
+• Your data: no account, no internet access, no ads, no analytics. Export to CSV or JSON, and import on a new phone.
+
+In English and Russian.
+
+Pouchwise is a habit tracker, not a medical device. Body levels are rough estimates from a simple pharmacokinetic model. For adults (18+).

@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,10 +33,13 @@ import app.pouchwise.util.Fmt
 import app.pouchwise.util.Money
 import java.util.Locale
 
+internal const val PRIVACY_POLICY_URL = "https://github.com/Jack-I/Pouchwise/blob/main/PRIVACY.md"
+
 @Composable
 fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onManagePouches: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val startImport = rememberImportFlow(vm)
     val pk = settings.pk
     val version = remember {
@@ -180,6 +184,13 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onManagePouches: () -> 
             SectionTitle(stringResource(R.string.about))
             SoftCard {
                 Text(stringResource(R.string.disclaimer), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.privacy_policy),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().clickable { uriHandler.openUri(PRIVACY_POLICY_URL) }.padding(vertical = 6.dp),
+                )
                 Spacer(Modifier.height(6.dp))
                 Text(stringResource(R.string.version, version.first, version.second), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

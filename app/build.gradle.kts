@@ -22,7 +22,7 @@ android {
         applicationId = "app.pouchwise"
         minSdk = 26
         targetSdk = 36
-        versionCode = 61
+        versionCode = 62
         versionName = "0.10.2"
     }
 
@@ -75,6 +75,12 @@ kotlin {
             "-opt-in=androidx.compose.ui.ExperimentalComposeUiApi",
         )
     }
+}
+
+// StoreListingTest and PrivacyPolicyTest read these files, so a change to them alone must rerun the tests.
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.file("fastlane/metadata")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("storeListing")
+    inputs.file(rootProject.file("PRIVACY.md")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("privacyPolicy")
 }
 
 dependencies {
