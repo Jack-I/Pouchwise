@@ -16,13 +16,13 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "app.pouchwise"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.pouchwise"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 60
+        targetSdk = 36
+        versionCode = 61
         versionName = "0.10.2"
     }
 

@@ -82,7 +82,7 @@ the SHA-256 digest:
 
 ## Build
 
-Requirements: JDK 17 and an Android SDK with `platforms;android-35` and `build-tools;35.0.0`
+Requirements: JDK 17 and an Android SDK with `platforms;android-36` and `build-tools;35.0.0`
 (Android Studio installs these, or use the command-line tools and `sdkmanager`). Android Studio
 itself is optional.
 
@@ -91,7 +91,8 @@ itself is optional.
 ```
 
 The APK lands in `app/build/outputs/apk/release/`. On Windows, `build.ps1` wraps the same thing
-(`.\build.ps1 release`, `.\build.ps1 test`, `.\build.ps1 install`).
+(`.\build.ps1 release`, `.\build.ps1 test`, `.\build.ps1 install`). `./gradlew bundleRelease` builds
+the App Bundle that Google Play takes, into `app/build/outputs/bundle/release/`.
 
 Point Gradle at the SDK with `local.properties` next to `settings.gradle.kts`:
 
@@ -287,7 +288,7 @@ app/src/main/res/values/strings.xml      English
 app/src/main/res/values-ru/strings.xml   Russian
 ```
 
-Kotlin, Jetpack Compose with Material 3, Room, DataStore. minSdk 26, targetSdk 35. Charts are drawn
+Kotlin, Jetpack Compose with Material 3, Room, DataStore. minSdk 26, targetSdk 36. Charts are drawn
 on a Canvas; there are no third-party UI libraries.
 
 ## License
