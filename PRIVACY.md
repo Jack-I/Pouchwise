@@ -1,18 +1,20 @@
 # Pouchwise privacy policy
 
-Last updated: 7 December 2026
+Last updated: 8 December 2026
 
 Pouchwise is an Android app for logging nicotine pouches, made by Jack-I. This policy covers the app on Google Play
 and on GitHub.
 
 ## What the app keeps
-The pouches you log, your plan and settings, and your answers on how pouches felt. They are kept in the app's
-private storage on your phone, which other apps cannot read, and stay there until you delete them.
+The pouches you log, your plan and settings (among them your body weight), and your answers on how pouches felt.
+They are kept in the app's private storage on your phone, which other apps cannot read, and stay there until you
+delete them.
 
 ## What leaves the phone
 What you log leaves the phone only if you send it yourself.
 - The app has no internet access, no account, no ads and no analytics.
-- An export (CSV or JSON) goes wherever you share it.
+- An export (CSV or JSON) goes wherever you share it. The app deletes its own copy with the next export, or the
+  first time you open the app once the copy is an hour old.
 - The app is excluded from cloud backup. When you move to a new phone, Android may copy the app's data straight
   to it.
 - Links in the app, to studies and to this policy, open in your browser.
@@ -29,25 +31,27 @@ Pouchwise is meant for adults (18+).
 Changes to this policy are published on this page with a new date.
 
 ## Contact
-Questions about this policy: https://github.com/Jack-I/Pouchwise/issues
+Questions about this policy: jack.i.pouchwise@gmail.com, or https://github.com/Jack-I/Pouchwise/issues
 
 ---
 
 # Политика конфиденциальности Pouchwise
 
-Обновлено: 7 декабря 2026 г.
+Обновлено: 8 декабря 2026 г.
 
 Pouchwise — приложение для Android, в котором записывают никотиновые паучи; его автор — Jack-I. Политика относится
 к приложению в Google Play и на GitHub.
 
 ## Что хранит приложение
-Записанные паучи, план и настройки, ответы о том, как ощущались паучи. Всё это лежит в закрытом хранилище
-приложения на вашем телефоне, недоступном другим приложениям, и остаётся там, пока вы это не удалите.
+Записанные паучи, план и настройки (среди них вес тела), ответы о том, как ощущались паучи. Всё это лежит в
+закрытом хранилище приложения на вашем телефоне, недоступном другим приложениям, и остаётся там, пока вы это
+не удалите.
 
 ## Что покидает телефон
 Ваши записи покидают телефон, только если вы отправите их сами.
 - У приложения нет доступа к интернету, аккаунта, рекламы и аналитики.
-- Экспорт (CSV или JSON) уходит туда, куда вы его отправите.
+- Экспорт (CSV или JSON) уходит туда, куда вы его отправите. Свою копию приложение удаляет при следующем
+  экспорте или при первом открытии приложения, когда ей уже больше часа.
 - Приложение исключено из облачной резервной копии. При переезде на новый телефон Android может перенести его
   данные напрямую.
 - Ссылки в приложении — на исследования и на эту политику — открываются в браузере.
@@ -64,4 +68,4 @@ Pouchwise предназначен для взрослых (18+).
 Изменения политики публикуются на этой странице с новой датой.
 
 ## Контакты
-Вопросы о политике: https://github.com/Jack-I/Pouchwise/issues
+Вопросы о политике: jack.i.pouchwise@gmail.com или https://github.com/Jack-I/Pouchwise/issues

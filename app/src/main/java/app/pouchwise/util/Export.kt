@@ -198,8 +198,23 @@ object Export {
     /** org.json refuses infinite numbers; settings saved by older versions could hold one. */
     private fun finite(v: Double): Double = if (v.isFinite()) v else 0.0
 
+    /** A share has read its file well within an hour; after that the app's copy only keeps old data around. */
+    private const val KEEP_EXPORT_MS = 60 * 60_000L
+
+    fun exportDir(context: Context): File = File(context.cacheDir, "exports")
+
+    fun clearExports(dir: File) = deleteFiles(dir) { true }
+
+    /** Each time the app is opened; a younger copy may still be on its way through a share. */
+    fun clearOldExports(dir: File, nowMs: Long) = deleteFiles(dir) { it.lastModified() < nowMs - KEEP_EXPORT_MS }
+
+    private fun deleteFiles(dir: File, which: (File) -> Boolean) {
+        dir.listFiles()?.forEach { if (it.isFile && which(it)) it.delete() }
+    }
+
     private fun chooser(context: Context, fileName: String, mime: String, content: String): Intent {
-        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val dir = exportDir(context).apply { mkdirs() }
+        clearExports(dir)
         val file = File(dir, fileName)
         file.writeText(content)
         val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)

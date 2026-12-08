@@ -2,6 +2,7 @@
 *.bat text eol=crlf
 *.ps1 text eol=crlf
 gradlew text eol=lf
+fastlane/**/*.txt text eol=lf
 *.jar binary
 *.apk binary
 *.jks binary

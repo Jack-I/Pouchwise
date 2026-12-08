@@ -264,7 +264,8 @@ future.
   answers alone, one row each with the model's levels at that moment, at the toss-in and at the pull-out
   (`entry_id,pouch,brand,strength_mg,release_k,toss_in_iso,mark_iso,min_after_toss_in,in_mouth,felt,recalled,nicotine_ng_ml,cotinine_ng_ml,receptors_free_pct,nicotine_at_toss_in_ng_ml,receptors_free_at_toss_in_pct,nicotine_at_pull_out_ng_ml,receptors_free_at_pull_out_pct,min_since_prev_pouch,first_of_day,others_in_mouth`;
   `others_in_mouth` lists the other pouches in at that moment, so an answer shared by a double-decker can be counted once).
-  The levels are worked out when exporting, with the current model.
+  The levels are worked out when exporting, with the current model. The app deletes its own copy of an export
+  with the next export, or the first time you open the app once the copy is an hour old.
 - Import from Settings → Data, or from the first-launch screen: a JSON export replaces all pouches,
   entries and settings on the phone after a confirmation that shows what is on the phone and what is
   in the file. It runs in one transaction, so a damaged or foreign file changes nothing. CSV is for

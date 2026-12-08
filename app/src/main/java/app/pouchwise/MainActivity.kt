@@ -11,7 +11,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pouchwise.data.RunningDay
 import app.pouchwise.ui.PouchwiseApp
 import app.pouchwise.ui.theme.PouchwiseTheme
+import app.pouchwise.util.Export
 import app.pouchwise.widget.WidgetUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -29,13 +31,16 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Every return to the app, including after a language switch recreates it, catches up with a new time
-     * zone and brings the widgets up to date.
+     * zone, brings the widgets up to date and clears old export copies.
      */
     override fun onStart() {
         super.onStart()
         lifecycleScope.launch {
             runCatching { RunningDay.checkZone(applicationContext) }
             runCatching { WidgetUpdater.updateAll(applicationContext) }
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { Export.clearOldExports(Export.exportDir(applicationContext), System.currentTimeMillis()) }
         }
     }
 }

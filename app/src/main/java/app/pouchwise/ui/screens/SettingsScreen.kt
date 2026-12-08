@@ -184,14 +184,13 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onManagePouches: () -> 
             SectionTitle(stringResource(R.string.about))
             SoftCard {
                 Text(stringResource(R.string.disclaimer), style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(6.dp))
                 Text(
                     stringResource(R.string.privacy_policy),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.fillMaxWidth().clickable { uriHandler.openUri(PRIVACY_POLICY_URL) }.padding(vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { uriHandler.openUri(PRIVACY_POLICY_URL) }
+                        .wrapContentHeight(),
                 )
-                Spacer(Modifier.height(6.dp))
                 Text(stringResource(R.string.version, version.first, version.second), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

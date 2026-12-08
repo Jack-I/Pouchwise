@@ -29,6 +29,14 @@ class StoreListingTest {
     }
 
     @Test
+    fun textsHaveNoSpacesOrLineBreaksAtTheEnds() {
+        for (locale in locales) for ((name, _) in limits) {
+            val text = text(locale, name)
+            assertEquals("$locale/$name starts or ends with spaces or line breaks", text.trim(), text)
+        }
+    }
+
+    @Test
     fun noBrandNamesInTheListing() {
         for (locale in locales) for ((name, _) in limits) {
             val text = text(locale, name)
