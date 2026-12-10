@@ -1,1 +1,1 @@
-# Minification is disabled; kept for completeness.
+# R8 rules for the release build, the only minified one; the libraries bring their own.
