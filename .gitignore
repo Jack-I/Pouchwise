@@ -5,6 +5,7 @@ app/build/
 *.apk
 *.aab
 .kotlin/
+/dist/
 
 # Machine-specific
 local.properties
