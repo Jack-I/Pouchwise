@@ -289,7 +289,7 @@ app/src/main/java/app/pouchwise/
 app/src/main/res/values/strings.xml      English
 app/src/main/res/values-ru/strings.xml   Russian
 fastlane/metadata/android/               Google Play listing: texts (en-GB, ru-RU), icon, feature graphic
-PRIVACY.md                               privacy policy, linked from Settings → About
+PRIVACY.md                               privacy policy; Settings → About opens its copy on Google Sites
 ```
 
 Kotlin, Jetpack Compose with Material 3, Room, DataStore. minSdk 26, targetSdk 36. Charts are drawn

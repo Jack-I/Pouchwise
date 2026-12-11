@@ -15,3 +15,5 @@ Pouchwise is a small log for nicotine pouches. Everything stays on your phone.
 In English and Russian.
 
 Pouchwise is a habit tracker, not a medical device. Body levels are rough estimates from a simple pharmacokinetic model. For adults (18+).
+
+Nicotine is addictive and harmful to your health. Please consider quitting.

@@ -33,7 +33,7 @@ import app.pouchwise.util.Fmt
 import app.pouchwise.util.Money
 import java.util.Locale
 
-internal const val PRIVACY_POLICY_URL = "https://github.com/Jack-I/Pouchwise/blob/main/PRIVACY.md"
+internal const val PRIVACY_POLICY_URL = "https://sites.google.com/view/pouchwise-privacy"
 
 @Composable
 fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onManagePouches: () -> Unit) {
