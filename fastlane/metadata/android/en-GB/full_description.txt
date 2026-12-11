@@ -1,4 +1,4 @@
-Pouchwise is a small log for nicotine pouches. Everything stays on your phone.
+Pouchwise is a small log app for nicotine pouches. Everything stays on your phone.
 
 • Track: tap + when a pouch goes in and Pull out when it comes out. The Today card shows what is left of today's limit and the nicotine in your body now. Forgot one? Add it later, still in or already out.
 

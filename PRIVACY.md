@@ -1,6 +1,6 @@
 # Pouchwise privacy policy
 
-Last updated: 10 December 2026
+Last updated: 11 December 2026
 
 Pouchwise is an Android app for logging nicotine pouches, made by Jack-I. This policy covers the app wherever you
 installed it from.
