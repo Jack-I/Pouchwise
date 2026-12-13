@@ -8,7 +8,8 @@ import org.junit.Test
 import java.io.File
 import java.nio.ByteBuffer
 
-// Limits from Play Console Help: answer 9866151 (graphics, short description), 13393723 (title, full description).
+// Limits from Play Console Help: answer 9866151 (icon, feature graphic, short description), 13393723 (title, full
+// description); phone screenshots from the console's own upload text.
 class StoreListingTest {
     private val listing = File("../fastlane/metadata/android")
     private val locales = listOf("en-GB", "ru-RU")
@@ -60,11 +61,14 @@ class StoreListingTest {
         assertEquals(1024 to 500, feature.size)
         assertEquals("the feature graphic must be a 24-bit PNG", RGB_8, feature.format)
 
-        for (file in File(images, "phoneScreenshots").listFiles().orEmpty()) {
+        val shots = File(images, "phoneScreenshots").listFiles().orEmpty()
+        assertTrue("${shots.size} phone screenshots, Play takes 2 to 8", shots.isEmpty() || shots.size in 2..8)
+        for (file in shots) {
             val shot = png(file)
-            val longSide = maxOf(shot.size.first, shot.size.second)
-            val shortSide = minOf(shot.size.first, shot.size.second)
-            assertTrue("${file.name}: ${shot.size}", shortSide >= 320 && longSide <= 3840 && longSide <= 2.3 * shortSide)
+            val (w, h) = shot.size
+            assertTrue("${file.name}: $w×$h, Play takes 9:16 or 16:9", w * 16 == h * 9 || w * 9 == h * 16)
+            assertTrue("${file.name}: $w×$h, each side must be 320 to 3840 px", minOf(w, h) >= 320 && maxOf(w, h) <= 3840)
+            assertTrue("${file.name} is over 8 MB", file.length() <= 8 * 1024 * 1024)
             assertEquals("${file.name} must be a 24-bit PNG", RGB_8, shot.format)
         }
     }
