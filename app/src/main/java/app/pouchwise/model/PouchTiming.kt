@@ -181,7 +181,8 @@ data class ForgottenTimes(val startMs: Long, val minutes: Int, val startPicked: 
     fun withMinutes(n: Int): ForgottenTimes =
         copy(startMs = if (startPicked) startMs else startMs + (minutes - n) * 60_000L, minutes = n)
 
-    fun withStart(ms: Long): ForgottenTimes = copy(startMs = ms, startPicked = true)
+    /** A toss-in picked by hand; the same one again changes nothing. */
+    fun withStart(ms: Long): ForgottenTimes = if (ms == startMs) this else copy(startMs = ms, startPicked = true)
 
     companion object {
         /** Pulled out this minute after [pouchMinutes]. */

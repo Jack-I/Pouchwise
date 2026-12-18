@@ -132,4 +132,11 @@ class PullOutTest {
         assertEquals(ForgottenTimes(start - 20 * min, 45, startPicked = true), picked)
         assertEquals(ForgottenTimes(start - 20 * min, 60, startPicked = true), picked.withMinutes(60))
     }
+
+    @Test
+    fun anUnchangedTossInStillFollowsTheMinutes() {
+        // OK in the picker without a change: the window still treats the toss-in as not set.
+        val same = ForgottenTimes(start, 45).withStart(start)
+        assertEquals(ForgottenTimes(start - 5 * min, 50), same.withMinutes(50))
+    }
 }
