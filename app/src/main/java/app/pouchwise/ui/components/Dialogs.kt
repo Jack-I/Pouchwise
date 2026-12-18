@@ -11,22 +11,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -37,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -52,6 +48,7 @@ import app.pouchwise.data.release
 import app.pouchwise.data.variant
 import app.pouchwise.model.Brands
 import app.pouchwise.model.DayKeys
+import app.pouchwise.model.ForgottenTimes
 import app.pouchwise.model.HiddenMatch
 import app.pouchwise.model.PouchTiming
 import app.pouchwise.model.PullOutLine
@@ -337,6 +334,27 @@ fun TimeDialog(
     val zdt = remember(initialMs) { Instant.ofEpochMilli(initialMs).atZone(ZoneId.systemDefault()) }
     var hour by rememberSaveable { mutableIntStateOf(zdt.hour) }
     var minute by rememberSaveable { mutableIntStateOf(zdt.minute) }
+    WheelDialog(title, onDismiss, onOk = { onConfirm(hour, minute) }) {
+        Wheel(0..23, hour, stringResource(R.string.wheel_hours)) { hour = it }
+        Text(":", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 12.dp))
+        Wheel(0..59, minute, stringResource(R.string.wheel_minutes)) { minute = it }
+    }
+}
+
+/** Minutes in the mouth on one drum that stops at 1 and at [PouchTiming.MAX_POUCH_MINUTES]. */
+@Composable
+private fun MinutesDialog(initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    var minutes by rememberSaveable { mutableIntStateOf(initial.coerceIn(1, PouchTiming.MAX_POUCH_MINUTES)) }
+    val label = stringResource(R.string.in_the_mouth)
+    WheelDialog(label, onDismiss, onOk = { onConfirm(minutes) }) {
+        Wheel(1..PouchTiming.MAX_POUCH_MINUTES, minutes, label, loops = false, text = { String.format(Locale.getDefault(), "%d", it) }) { minutes = it }
+        Text(stringResource(R.string.unit_min), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp))
+    }
+}
+
+/** A dialog that fits narrow screens, with drums in a row between the title and Cancel / OK. */
+@Composable
+private fun WheelDialog(title: String, onDismiss: () -> Unit, onOk: () -> Unit, drums: @Composable RowScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
@@ -346,15 +364,11 @@ fun TimeDialog(
             Column(Modifier.widthIn(min = 280.dp).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(title, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Wheel(24, hour, stringResource(R.string.wheel_hours)) { hour = it }
-                    Text(":", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 12.dp))
-                    Wheel(60, minute, stringResource(R.string.wheel_minutes)) { minute = it }
-                }
+                Row(verticalAlignment = Alignment.CenterVertically, content = drums)
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                    TextButton(onClick = { onConfirm(hour, minute) }) { Text(stringResource(R.string.ok)) }
+                    TextButton(onClick = onOk) { Text(stringResource(R.string.ok)) }
                 }
             }
         }
@@ -362,27 +376,49 @@ fun TimeDialog(
 }
 
 private const val WHEEL_ROWS = 5
-/** Rounds of numbers on a drum, enough that it never runs out either way. */
+/** Rounds of numbers on a looping drum, enough that it never runs out either way. */
 private const val WHEEL_ROUNDS = 400
 
-/** A drum of the numbers 0 until [count] that scrolls round and settles on its middle row; [onValue] gets the number there. */
+/** Rows of a drum of [count] numbers: round and round when it [loops], else each number once. */
+internal class WheelRows(private val count: Int, private val loops: Boolean) {
+    val size: Int = if (loops) count * WHEEL_ROUNDS else count
+
+    /** The row of the number [offset] places from the first; on a looping drum, the one midway. */
+    fun rowOf(offset: Int): Int = (if (loops) count * (WHEEL_ROUNDS / 2) else 0) + offset
+
+    fun offsetAt(row: Int): Int = row % count
+
+    /** The row [by] steps from [row], kept on the drum. */
+    fun step(row: Int, by: Int): Int = (row + by).coerceIn(0, size - 1)
+}
+
+/** A drum of [values] that settles on its middle row; [onValue] gets the number there. It scrolls round when it [loops]. */
 @Composable
-private fun Wheel(count: Int, value: Int, label: String, onValue: (Int) -> Unit) {
+private fun Wheel(
+    values: IntRange,
+    value: Int,
+    label: String,
+    loops: Boolean = true,
+    text: (Int) -> String = { String.format(Locale.getDefault(), "%02d", it) },
+    onValue: (Int) -> Unit,
+) {
     val rowHeight = 44.dp
-    val first = remember { count * (WHEEL_ROUNDS / 2) + value - WHEEL_ROWS / 2 }
+    val rows = remember(values, loops) { WheelRows(values.last - values.first + 1, loops) }
+    // The padding lets the first and last rows reach the middle; the first visible row sits there.
+    val first = remember { rows.rowOf(value - values.first) }
     val state = rememberLazyListState(initialFirstVisibleItemIndex = first)
     val centre by remember {
         derivedStateOf {
             val info = state.layoutInfo
             val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2
-            info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - middle) }?.index ?: (first + WHEEL_ROWS / 2)
+            info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - middle) }?.index ?: first
         }
     }
     val haptics = LocalHapticFeedback.current
     val currentOnValue by rememberUpdatedState(onValue)
     LaunchedEffect(state) {
-        snapshotFlow { centre % count }.distinctUntilChanged().drop(1).collect {
-            currentOnValue(it)
+        snapshotFlow { rows.offsetAt(centre) }.distinctUntilChanged().drop(1).collect {
+            currentOnValue(values.first + it)
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
@@ -395,10 +431,10 @@ private fun Wheel(count: Int, value: Int, label: String, onValue: (Int) -> Unit)
             .height(rowHeight * WHEEL_ROWS)
             .semantics {
                 contentDescription = label
-                stateDescription = String.format(Locale.getDefault(), "%02d", value)
+                stateDescription = text(value)
                 customActions = listOf(
-                    CustomAccessibilityAction(less) { scope.launch { state.animateScrollToItem(centre - 1 - WHEEL_ROWS / 2) }; true },
-                    CustomAccessibilityAction(more) { scope.launch { state.animateScrollToItem(centre + 1 - WHEEL_ROWS / 2) }; true },
+                    CustomAccessibilityAction(less) { scope.launch { state.animateScrollToItem(rows.step(centre, -1)) }; true },
+                    CustomAccessibilityAction(more) { scope.launch { state.animateScrollToItem(rows.step(centre, 1)) }; true },
                 )
             },
         contentAlignment = Alignment.Center,
@@ -406,15 +442,16 @@ private fun Wheel(count: Int, value: Int, label: String, onValue: (Int) -> Unit)
         Box(Modifier.fillMaxWidth().height(rowHeight).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer))
         LazyColumn(
             state = state,
+            contentPadding = PaddingValues(vertical = rowHeight * (WHEEL_ROWS / 2)),
             flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxSize(),
         ) {
-            items(count * WHEEL_ROUNDS) { i ->
+            items(rows.size) { i ->
                 val distance = abs(i - centre)
                 Box(Modifier.height(rowHeight).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
-                        String.format(Locale.getDefault(), "%02d", i % count),
+                        text(values.first + rows.offsetAt(i)),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = if (distance == 0) FontWeight.Bold else FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (distance == 0) 1f else if (distance == 1) 0.55f else 0.25f),
@@ -446,16 +483,16 @@ fun EntryDialog(
     var stillIn by rememberSaveable { mutableStateOf(durationMs == null) }
     // A pouch still in offers its minutes so far, should it be set as pulled out.
     val initialMinutes = rememberSaveable { durationMs?.let { (it / 60_000L).toInt() } ?: PouchTiming.minutesIn(startMs, System.currentTimeMillis()) }
-    var minutesText by rememberSaveable { mutableStateOf(initialMinutes.toString()) }
+    var minutes by rememberSaveable { mutableIntStateOf(initialMinutes) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
-    val minutes = minutesText.toIntOrNull()?.takeIf { it in 1..PouchTiming.MAX_POUCH_MINUTES }
+    var pickMinutes by rememberSaveable { mutableStateOf(false) }
     // Untouched minutes keep the exact time, seconds included.
     val newDurationMs = when {
         stillIn -> null
         durationMs != null && minutes == initialMinutes -> durationMs
-        else -> minutes?.let { it * 60_000L }
+        else -> minutes * 60_000L
     }
-    val line = if (stillIn || newDurationMs != null) PouchTiming.pullOutLine(start, newDurationMs, pouchMinutes, System.currentTimeMillis()) else null
+    val line = PouchTiming.pullOutLine(start, newDurationMs, pouchMinutes, System.currentTimeMillis())
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -473,18 +510,17 @@ fun EntryDialog(
                     onPickStart = { pickTime = true },
                     stillIn = stillIn,
                     onStillIn = { stillIn = it },
-                    minutesText = minutesText,
-                    minutesFallback = initialMinutes,
-                    onMinutes = { minutesText = it },
+                    minutes = minutes,
+                    onPickMinutes = { pickMinutes = true },
                     line = line,
                 )
                 Spacer(Modifier.height(14.dp))
-                FeltAnswers(answers, start, line?.pastOutMs) { answers = it }
+                FeltAnswers(answers, start, line.pastOutMs) { answers = it }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = line != null && line !is PullOutLine.AfterNow,
+                enabled = line !is PullOutLine.AfterNow,
                 onClick = { onSave(start, newDurationMs, answers.toMarks()) },
             ) { Text(stringResource(R.string.save)) }
         },
@@ -502,22 +538,21 @@ fun EntryDialog(
             },
         )
     }
+    if (pickMinutes) {
+        MinutesDialog(minutes, onDismiss = { pickMinutes = false }, onConfirm = { minutes = it; pickMinutes = false })
+    }
 }
 
-/**
- * When a pouch went in, and still in or out after how many minutes, with the line on what that makes. Neither field
- * moves the other.
- */
+/** When a pouch went in, and still in or out after how many minutes, with the line on what that makes. */
 @Composable
 private fun PouchTimesFields(
     startMs: Long,
     onPickStart: () -> Unit,
     stillIn: Boolean,
     onStillIn: (Boolean) -> Unit,
-    minutesText: String,
-    minutesFallback: Int,
-    onMinutes: (String) -> Unit,
-    line: PullOutLine?,
+    minutes: Int,
+    onPickMinutes: () -> Unit,
+    line: PullOutLine,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.put_in_at), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -538,23 +573,22 @@ private fun PouchTimesFields(
     if (!stillIn) {
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val inMouth = stringResource(R.string.in_the_mouth)
-            Text(inMouth, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            MinutesStepper(minutesText, minutesFallback, inMouth, onMinutes)
+            Text(stringResource(R.string.in_the_mouth), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            FilledTonalButton(onClick = onPickMinutes) {
+                Text(stringResource(R.string.duration_m, minutes), style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
-    if (line != null) {
-        Spacer(Modifier.height(6.dp))
-        Text(
-            when (line) {
-                is PullOutLine.ComesOut -> stringResource(if (line.passed) R.string.counted_as_out_at else R.string.counts_as_out_at, Fmt.time(line.atMs))
-                is PullOutLine.PulledOut -> stringResource(R.string.taken_out_at, Fmt.time(line.atMs))
-                is PullOutLine.AfterNow -> stringResource(R.string.pulled_out_after_now, Fmt.time(line.atMs))
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = if (line is PullOutLine.AfterNow) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        when (line) {
+            is PullOutLine.ComesOut -> stringResource(if (line.passed) R.string.counted_as_out_at else R.string.counts_as_out_at, Fmt.time(line.atMs))
+            is PullOutLine.PulledOut -> stringResource(R.string.taken_out_at, Fmt.time(line.atMs))
+            is PullOutLine.AfterNow -> stringResource(R.string.pulled_out_after_now, Fmt.time(line.atMs))
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = if (line is PullOutLine.AfterNow) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /**
@@ -594,40 +628,6 @@ private fun FeltAnswers(answers: List<Triple<Int, Long, Boolean>>, startMs: Long
 private fun List<Triple<Int, Long, Boolean>>.toMarks(): List<FeltMark> =
     map { (level, at, recalled) -> FeltMark(entryId = 0, level = level, atMs = at, recalled = recalled) }
 
-/** Minutes in the mouth as − field +; the field turns red while it holds no valid number. */
-@Composable
-private fun MinutesStepper(text: String, fallback: Int, label: String, onChange: (String) -> Unit) {
-    val minutes = text.toIntOrNull()?.takeIf { it in 1..PouchTiming.MAX_POUCH_MINUTES }
-    val shown = (text.toIntOrNull() ?: fallback).coerceIn(1, PouchTiming.MAX_POUCH_MINUTES)
-    FilledTonalIconButton(onClick = { onChange((shown - 1).coerceAtLeast(1).toString()) }) {
-        Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.stepper_less, label))
-    }
-    val frame = if (minutes == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    BasicTextField(
-        value = text,
-        onValueChange = { v -> onChange(v.filter { it.isDigit() }.take(2)) },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.titleMedium.copy(
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            color = if (minutes == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        ),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier
-            .semantics { contentDescription = label }
-            .padding(horizontal = 6.dp)
-            .width(44.dp)
-            .border(1.dp, frame, RoundedCornerShape(8.dp))
-            .padding(vertical = 8.dp),
-    )
-    Text(stringResource(R.string.unit_min), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.width(4.dp))
-    FilledTonalIconButton(onClick = { onChange((shown + 1).coerceAtMost(PouchTiming.MAX_POUCH_MINUTES).toString()) }) {
-        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.stepper_more, label))
-    }
-}
-
 /**
  * A pouch logged afterwards: which one, when it went in, and still in or how long it stayed. [pouchMinutes] is the pouch
  * time of the settings: the minutes it opens with, and when one still in counts as out.
@@ -642,14 +642,12 @@ fun ForgottenPouchDialog(
 ) {
     var typeId by rememberSaveable { mutableStateOf(initialTypeId ?: types.firstOrNull()?.id) }
     var answers by rememberSaveable { mutableStateOf(listOf<Triple<Int, Long, Boolean>>()) }
-    // By default it came out just now after the usual time.
-    var start by rememberSaveable { mutableLongStateOf(Math.floorDiv(System.currentTimeMillis(), 60_000L) * 60_000L - pouchMinutes * 60_000L) }
+    var times by rememberSaveable(stateSaver = ForgottenTimesSaver) { mutableStateOf(ForgottenTimes.opened(System.currentTimeMillis(), pouchMinutes)) }
     var stillIn by rememberSaveable { mutableStateOf(false) }
-    var minutesText by rememberSaveable { mutableStateOf(pouchMinutes.toString()) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
-    val minutes = minutesText.toIntOrNull()?.takeIf { it in 1..PouchTiming.MAX_POUCH_MINUTES }
-    val durationMs = if (stillIn) null else minutes?.let { it * 60_000L }
-    val line = if (stillIn || durationMs != null) PouchTiming.pullOutLine(start, durationMs, pouchMinutes, System.currentTimeMillis()) else null
+    var pickMinutes by rememberSaveable { mutableStateOf(false) }
+    val durationMs = if (stillIn) null else times.minutes * 60_000L
+    val line = PouchTiming.pullOutLine(times.startMs, durationMs, pouchMinutes, System.currentTimeMillis())
     val type = types.firstOrNull { it.id == typeId }
 
     AlertDialog(
@@ -669,23 +667,22 @@ fun ForgottenPouchDialog(
                 }
                 Spacer(Modifier.height(12.dp))
                 PouchTimesFields(
-                    startMs = start,
+                    startMs = times.startMs,
                     onPickStart = { pickTime = true },
                     stillIn = stillIn,
                     onStillIn = { stillIn = it },
-                    minutesText = minutesText,
-                    minutesFallback = pouchMinutes,
-                    onMinutes = { minutesText = it },
+                    minutes = times.minutes,
+                    onPickMinutes = { pickMinutes = true },
                     line = line,
                 )
                 Spacer(Modifier.height(14.dp))
-                FeltAnswers(answers, start, line?.pastOutMs) { answers = it }
+                FeltAnswers(answers, times.startMs, line.pastOutMs) { answers = it }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = type != null && line != null && line !is PullOutLine.AfterNow,
-                onClick = { if (type != null) onSave(type, start, durationMs, answers.toMarks()) },
+                enabled = type != null && line !is PullOutLine.AfterNow,
+                onClick = { if (type != null) onSave(type, times.startMs, durationMs, answers.toMarks()) },
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
@@ -694,16 +691,24 @@ fun ForgottenPouchDialog(
     if (pickTime) {
         TimeDialog(
             title = stringResource(R.string.put_in_at),
-            initialMs = start,
+            initialMs = times.startMs,
             onDismiss = { pickTime = false },
             onConfirm = { h, m ->
                 val now = System.currentTimeMillis()
-                start = DayKeys.pastTimeMs(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate(), h, m, now)
+                times = times.withStart(DayKeys.pastTimeMs(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate(), h, m, now))
                 pickTime = false
             },
         )
     }
+    if (pickMinutes) {
+        MinutesDialog(times.minutes, onDismiss = { pickMinutes = false }, onConfirm = { times = times.withMinutes(it); pickMinutes = false })
+    }
 }
+
+private val ForgottenTimesSaver = listSaver<ForgottenTimes, Long>(
+    save = { listOf(it.startMs, it.minutes.toLong(), if (it.startPicked) 1L else 0L) },
+    restore = { ForgottenTimes(it[0], it[1].toInt(), it[2] == 1L) },
+)
 
 /** A whole number typed in, 0 or more. */
 @Composable
