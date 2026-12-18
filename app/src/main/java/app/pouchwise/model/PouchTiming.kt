@@ -175,3 +175,17 @@ sealed interface PullOutLine {
         override val pastOutMs: Long? get() = null
     }
 }
+
+/** Toss-in and minutes of a pouch logged afterwards. Until the toss-in is picked by hand, the minutes move it and the pull-out stays. */
+data class ForgottenTimes(val startMs: Long, val minutes: Int, val startPicked: Boolean = false) {
+    fun withMinutes(n: Int): ForgottenTimes =
+        copy(startMs = if (startPicked) startMs else startMs + (minutes - n) * 60_000L, minutes = n)
+
+    fun withStart(ms: Long): ForgottenTimes = copy(startMs = ms, startPicked = true)
+
+    companion object {
+        /** Pulled out this minute after [pouchMinutes]. */
+        fun opened(nowMs: Long, pouchMinutes: Int) =
+            ForgottenTimes(Math.floorDiv(nowMs, 60_000L) * 60_000L - pouchMinutes * 60_000L, pouchMinutes)
+    }
+}

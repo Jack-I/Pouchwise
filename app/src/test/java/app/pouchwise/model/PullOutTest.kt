@@ -109,4 +109,27 @@ class PullOutTest {
         val ahead = FeltMark(id = 3, entryId = 1, level = Felt.HIT.level, atMs = start + 70 * min, recalled = true)
         assertEquals(ahead.copy(atMs = start + 45 * min, recalled = false), PouchTiming.placeAnswer(ahead, inNow, s, start + 45 * min))
     }
+
+    @Test
+    fun aForgottenPouchOpensPulledOutThisMinuteAfterItsPouchTime() {
+        val minuteStart = 16_667 * min
+        assertEquals(ForgottenTimes(minuteStart - 45 * min, 45), ForgottenTimes.opened(minuteStart + 30_000, 45))
+    }
+
+    @Test
+    fun moreMinutesRollAForgottenTossInBack() {
+        assertEquals(ForgottenTimes(start - 5 * min, 50), ForgottenTimes(start, 45).withMinutes(50))
+    }
+
+    @Test
+    fun fewerMinutesMoveAForgottenTossInLater() {
+        assertEquals(ForgottenTimes(start + 15 * min, 30), ForgottenTimes(start, 45).withMinutes(30))
+    }
+
+    @Test
+    fun aTossInPickedByHandStaysPutAndKeepsTheMinutes() {
+        val picked = ForgottenTimes(start, 45).withStart(start - 20 * min)
+        assertEquals(ForgottenTimes(start - 20 * min, 45, startPicked = true), picked)
+        assertEquals(ForgottenTimes(start - 20 * min, 60, startPicked = true), picked.withMinutes(60))
+    }
 }
