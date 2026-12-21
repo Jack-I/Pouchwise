@@ -1,12 +1,20 @@
 package app.pouchwise.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -36,14 +45,13 @@ import app.pouchwise.ui.theme.AppColors
 import app.pouchwise.util.Fmt
 import app.pouchwise.util.Money
 import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-private const val WEEKS = 5
+private const val SHOWN_WEEKS = 5
 
 @Composable
 fun HistoryScreen(vm: AppViewModel, onEditPouches: () -> Unit) {
@@ -54,16 +62,14 @@ fun HistoryScreen(vm: AppViewModel, onEditPouches: () -> Unit) {
     val feltMarks by vm.feltMarks.collectAsStateWithLifecycle()
 
     val today = DayKeys.epochDay(wallClock(now), settings.dayStartHour)
-    val todayDow = LocalDate.ofEpochDay(today).dayOfWeek.value // 1 = Monday
-    val gridEnd = today + (7 - todayDow)
-    val gridStart = gridEnd - WEEKS * 7 + 1
     val chartStart = today - 13
     val firstDay = remember(entries, settings.dayStartHour) {
         entries.minOfOrNull { DayKeys.of(it, settings.dayStartHour) }
     } ?: today
+    val weeks = remember(firstDay, today) { Stats.gardenWeeks(firstDay, today, SHOWN_WEEKS) }
 
     val stats = remember(entries, plans, settings, today) {
-        Stats.dailyStats(entries, settings, minOf(firstDay, gridStart, chartStart, today - 30), today, plans, today)
+        Stats.dailyStats(entries, settings, minOf(firstDay, weeks.last(), chartStart, today - 30), today, plans, today)
     }
     val byDay = remember(stats) { stats.associateBy { it.epochDay } }
     // The whole history, and at least two weeks.
@@ -120,7 +126,7 @@ fun HistoryScreen(vm: AppViewModel, onEditPouches: () -> Unit) {
                     Text(stringResource(R.string.garden_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(12.dp))
                     DayGrid(
-                        gridStart = gridStart,
+                        weeks = weeks,
                         today = today,
                         byDay = byDay,
                         selectedDay = selectedDay,
@@ -388,7 +394,7 @@ private fun MiniTile(label: String, value: String, modifier: Modifier = Modifier
 
 @Composable
 private fun DayGrid(
-    gridStart: Long,
+    weeks: List<Long>,
     today: Long,
     byDay: Map<Long, DayStat>,
     selectedDay: Long?,
@@ -397,66 +403,86 @@ private fun DayGrid(
     val card = MaterialTheme.colorScheme.surfaceVariant
     val cornerShare = dayCornerShare(LocalDensity.current.fontScale)
     val locale = Locale.getDefault()
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row {
-            Spacer(Modifier.width(44.dp))
-            DayOfWeek.entries.forEach { dow ->
-                Text(
-                    dow.getDisplayName(TextStyle.NARROW, locale),
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        for (week in 0 until WEEKS) {
-            val rowStart = gridStart + week * 7
+    val state = remember(weeks.first()) { LazyListState() }
+    val olderAbove by animateFloatAsState(if (state.canScrollForward) 0.6f else 0f, label = "olderAbove")
+    BoxWithConstraints {
+        val density = LocalDensity.current
+        // Whole pixels, so the window holds exactly SHOWN_WEEKS rows and not a sliver of the next.
+        val tilePx = with(density) { (constraints.maxWidth - 40.dp.roundToPx() - 7 * 4.dp.roundToPx()) / 7 }
+        val tileSize = with(density) { tilePx.toDp() }
+        val window = with(density) { (SHOWN_WEEKS * tilePx + (SHOWN_WEEKS - 1) * 6.dp.roundToPx()).toDp() }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    Fmt.dateShort(rowStart),
-                    modifier = Modifier.width(40.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                for (i in 0 until 7) {
-                    val day = rowStart + i
-                    val stat = if (day <= today) byDay[day] else null
-                    val level = GardenLevel.of(stat)
-                    val isToday = day == today
-                    val selected = day == selectedDay
-                    val showNumbers = stat != null && stat.hasData
-                    val tile = gardenColor(level, card)
-                    val ring = if (selected) MaterialTheme.colorScheme.onSurface else if (isToday) MaterialTheme.colorScheme.primary else null
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (level == GardenLevel.EMPTY) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (day > today) 0.35f else 0.8f)
-                                else tile,
-                            )
-                            .then(if (ring != null) Modifier.dayRing(ring, card, RoundedCornerShape(10.dp)) else Modifier)
-                            .then(if (level.overLimit) Modifier.overLimitCorner(tile, cornerShare) else Modifier)
-                            .then(if (day <= today) Modifier.clickable { onSelect(day) } else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (showNumbers) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    stat!!.count.toString(),
-                                    fontSize = 14.sp,
-                                    lineHeight = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = contentColorOn(tile),
-                                )
-                                Text(
-                                    Fmt.mg(stat.mg),
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    color = contentColorOn(tile),
-                                )
+                Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Filled.KeyboardArrowUp,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp).graphicsLayer { alpha = olderAbove },
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DayOfWeek.entries.forEach { dow ->
+                    Text(
+                        dow.getDisplayName(TextStyle.NARROW, locale),
+                        modifier = Modifier.width(tileSize),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            LazyColumn(
+                Modifier.height(window),
+                state = state,
+                reverseLayout = true,
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
+                flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
+                userScrollEnabled = weeks.size > SHOWN_WEEKS,
+            ) {
+                items(weeks, key = { it }) { rowStart ->
+                    Row(Modifier.height(tileSize), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.width(40.dp).wrapContentHeight(unbounded = true)) {
+                            FittingText(Fmt.dateShort(rowStart), MaterialTheme.typography.labelSmall, MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        for (i in 0 until 7) {
+                            val day = rowStart + i
+                            val stat = if (day <= today) byDay[day] else null
+                            val level = GardenLevel.of(stat)
+                            val isToday = day == today
+                            val selected = day == selectedDay
+                            val showNumbers = stat != null && stat.hasData
+                            val tile = gardenColor(level, card)
+                            val ring = if (selected) MaterialTheme.colorScheme.onSurface else if (isToday) MaterialTheme.colorScheme.primary else null
+                            Box(
+                                modifier = Modifier
+                                    .size(tileSize)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (level == GardenLevel.EMPTY) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (day > today) 0.35f else 0.8f)
+                                        else tile,
+                                    )
+                                    .then(if (ring != null) Modifier.dayRing(ring, card, RoundedCornerShape(10.dp)) else Modifier)
+                                    .then(if (level.overLimit) Modifier.overLimitCorner(tile, cornerShare) else Modifier)
+                                    .then(if (day <= today) Modifier.clickable { onSelect(day) } else Modifier),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (showNumbers) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            stat!!.count.toString(),
+                                            fontSize = 14.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = contentColorOn(tile),
+                                        )
+                                        Text(
+                                            Fmt.mg(stat.mg),
+                                            fontSize = 10.sp,
+                                            lineHeight = 12.sp,
+                                            color = contentColorOn(tile),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
