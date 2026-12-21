@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
@@ -29,6 +31,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +48,7 @@ import app.pouchwise.ui.theme.AppColors
 import app.pouchwise.util.Fmt
 import app.pouchwise.util.Money
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -392,6 +396,23 @@ private fun MiniTile(label: String, value: String, modifier: Modifier = Modifier
     }
 }
 
+/** Snaps to whole weeks; a flick the grid cannot follow goes on to the page in full. Positive is towards older weeks. */
+internal class WeekFling(
+    private val snap: FlingBehavior,
+    private val canScrollForward: () -> Boolean,
+    private val canScrollBackward: () -> Boolean,
+) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
+        if (initialVelocity > 0 && !canScrollForward() || initialVelocity < 0 && !canScrollBackward()) initialVelocity
+        else with(snap) { this@performFling.performFling(initialVelocity) }
+}
+
+/** One size for every week's date, shrunk only as far as the widest label needs. */
+internal fun dateLabelScale(widthsPx: List<Int>, roomPx: Int): Float {
+    val widest = widthsPx.max()
+    return if (widest <= roomPx) 1f else roomPx * 0.98f / widest
+}
+
 @Composable
 private fun DayGrid(
     weeks: List<Long>,
@@ -404,13 +425,27 @@ private fun DayGrid(
     val cornerShare = dayCornerShare(LocalDensity.current.fontScale)
     val locale = Locale.getDefault()
     val state = remember(weeks.first()) { LazyListState() }
+    val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
+    val fling = remember(snap, state) { WeekFling(snap, { state.canScrollForward }, { state.canScrollBackward }) }
     val olderAbove by animateFloatAsState(if (state.canScrollForward) 0.6f else 0f, label = "olderAbove")
+    val measurer = rememberTextMeasurer()
+    val labelSmall = MaterialTheme.typography.labelSmall
     BoxWithConstraints {
         val density = LocalDensity.current
+        val labelPx = with(density) { 40.dp.roundToPx() }
         // Whole pixels, so the window holds exactly SHOWN_WEEKS rows and not a sliver of the next.
-        val tilePx = with(density) { (constraints.maxWidth - 40.dp.roundToPx() - 7 * 4.dp.roundToPx()) / 7 }
+        val tilePx = with(density) { (constraints.maxWidth - labelPx - 7 * 4.dp.roundToPx()) / 7 }
         val tileSize = with(density) { tilePx.toDp() }
         val window = with(density) { (SHOWN_WEEKS * tilePx + (SHOWN_WEEKS - 1) * 6.dp.roundToPx()).toDp() }
+        // The 28th is the longest date of each month.
+        val dateStyle = remember(measurer, labelSmall, locale, density, labelPx) {
+            val widths = (1..12).map { m ->
+                measurer.measure(Fmt.dateShort(LocalDate.of(2026, m, 28).toEpochDay()), labelSmall, softWrap = false, maxLines = 1).size.width
+            }
+            val k = dateLabelScale(widths, labelPx)
+            if (k == 1f) labelSmall
+            else labelSmall.copy(fontSize = labelSmall.fontSize * k, letterSpacing = if (labelSmall.letterSpacing.isSp) labelSmall.letterSpacing * k else labelSmall.letterSpacing)
+        }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
@@ -436,13 +471,13 @@ private fun DayGrid(
                 state = state,
                 reverseLayout = true,
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
-                flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
+                flingBehavior = fling,
                 userScrollEnabled = weeks.size > SHOWN_WEEKS,
             ) {
                 items(weeks, key = { it }) { rowStart ->
                     Row(Modifier.height(tileSize), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box(Modifier.width(40.dp).wrapContentHeight(unbounded = true)) {
-                            FittingText(Fmt.dateShort(rowStart), MaterialTheme.typography.labelSmall, MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(Fmt.dateShort(rowStart), style = dateStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                         }
                         for (i in 0 until 7) {
                             val day = rowStart + i
