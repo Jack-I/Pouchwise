@@ -2,6 +2,7 @@ package app.pouchwise.model
 
 import app.pouchwise.data.LogEntry
 import app.pouchwise.data.PlanVersion
+import java.time.LocalDate
 
 data class DayStat(
     val epochDay: Long,
@@ -88,6 +89,14 @@ object Stats {
         val sorted = values.sorted()
         val mid = sorted.size / 2
         return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
+    }
+
+    /** Mondays of the weeks from [firstDay]'s to [today]'s, newest first; at least [minWeeks] of them. */
+    fun gardenWeeks(firstDay: Long, today: Long, minWeeks: Int): List<Long> {
+        fun monday(day: Long) = day - (LocalDate.ofEpochDay(day).dayOfWeek.value - 1)
+        val thisMonday = monday(today)
+        val weeks = maxOf(minWeeks.toLong(), (thisMonday - monday(firstDay)) / 7 + 1)
+        return (0 until weeks).map { thisMonday - it * 7 }
     }
 
     /** Consecutive days within the limit, counted backwards from the last element. */

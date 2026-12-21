@@ -1,6 +1,7 @@
 package app.pouchwise.model
 
 import app.pouchwise.data.LogEntry
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -74,5 +75,26 @@ class StatsTest {
         assertEquals(GardenLevel.OVER, lvl(15, 12))      // 125 %
         assertEquals(GardenLevel.SAD, lvl(18, 12))       // 150 %
         assertEquals(GardenLevel.FAR_OVER, lvl(19, 12))
+    }
+
+    private val tue22Dec = LocalDate.of(2026, 12, 22).toEpochDay()
+    private val mon21Dec = LocalDate.of(2026, 12, 21).toEpochDay()
+
+    @Test
+    fun yourDaysShowsAtLeastItsWindowEndingWithThisWeek() {
+        assertEquals(listOf(0L, 7, 14, 21, 28).map { mon21Dec - it }, Stats.gardenWeeks(tue22Dec - 1, tue22Dec, 5))
+    }
+
+    @Test
+    fun yourDaysGoesBackToTheWeekOfTheFirstEntry() {
+        val weeks = Stats.gardenWeeks(LocalDate.of(2026, 10, 18).toEpochDay(), tue22Dec, 5)
+        assertEquals(11, weeks.size)
+        assertEquals(mon21Dec, weeks.first())
+        assertEquals(LocalDate.of(2026, 10, 12).toEpochDay(), weeks.last())
+    }
+
+    @Test
+    fun anEntryAheadOfTodayStillGivesTheWindow() {
+        assertEquals(5, Stats.gardenWeeks(tue22Dec + 3, tue22Dec, 5).size)
     }
 }
