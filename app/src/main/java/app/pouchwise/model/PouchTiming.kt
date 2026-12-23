@@ -142,6 +142,17 @@ object PouchTiming {
     /** Whole minutes in by [nowMs], within what a pouch can stay. */
     fun minutesIn(startMs: Long, nowMs: Long): Int = ((nowMs - startMs) / 60_000L).coerceIn(1L, MAX_POUCH_MINUTES.toLong()).toInt()
 
+    /** The time in the mouth of a pouch pulled out at [nowMs], seconds included; null unless a pouch can stay that long. */
+    fun untilNowMs(startMs: Long, nowMs: Long): Long? =
+        (nowMs - startMs).takeIf { it in MIN_DURATION_MS..MAX_POUCH_MINUTES * 60_000L }
+
+    /** What Edit entry saves: null while still in, the [exact] time while its minutes are the ones shown. */
+    fun editedDurationMs(stillIn: Boolean, minutes: Int, exact: Pair<Int, Long>?): Long? = when {
+        stillIn -> null
+        exact != null && exact.first == minutes -> exact.second
+        else -> minutes * 60_000L
+    }
+
     /** A pouch logged afterwards: [e] as made at its toss-in, out after [durationMs] unless that is null. */
     fun loggedAfterwards(e: LogEntry, durationMs: Long?, s: Settings): LogEntry =
         durationMs?.let { withTimes(e, e.timestamp, it, s) } ?: e

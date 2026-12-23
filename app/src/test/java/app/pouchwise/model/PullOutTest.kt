@@ -43,6 +43,29 @@ class PullOutTest {
     }
 
     @Test
+    fun untilNowIsTheTimeSinceTheTossInToTheSecond() {
+        assertEquals(37 * min + 10_000, PouchTiming.untilNowMs(start, start + 37 * min + 10_000))
+    }
+
+    @Test
+    fun untilNowNeedsAMinuteAndNoMoreThanAPouchCanStay() {
+        assertNull(PouchTiming.untilNowMs(start, start + min - 1))
+        assertEquals(min, PouchTiming.untilNowMs(start, start + min))
+        assertEquals(90 * min, PouchTiming.untilNowMs(start, start + 90 * min))
+        assertNull(PouchTiming.untilNowMs(start, start + 90 * min + 1))
+        assertNull(PouchTiming.untilNowMs(start, start - min))
+    }
+
+    @Test
+    fun editEntryKeepsTheSecondsWhileTheMinutesMatch() {
+        val exact = 37 to 37 * min + 10_000
+        assertEquals(37 * min + 10_000, PouchTiming.editedDurationMs(stillIn = false, minutes = 37, exact = exact))
+        assertEquals(36 * min, PouchTiming.editedDurationMs(stillIn = false, minutes = 36, exact = exact))
+        assertEquals(30 * min, PouchTiming.editedDurationMs(stillIn = false, minutes = 30, exact = null))
+        assertNull(PouchTiming.editedDurationMs(stillIn = true, minutes = 37, exact = exact))
+    }
+
+    @Test
     fun aForgottenPouchStillInKeepsNoEndAndThePouchTimeOfTheSettings() {
         val e = PouchTiming.newEntry(1, 6.0, 0.05, start, s)
         val stillIn = PouchTiming.loggedAfterwards(e, null, s)
