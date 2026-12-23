@@ -136,7 +136,7 @@ object PouchTiming {
             return PullOutLine.ComesOut(at, passed = at <= nowMs)
         }
         val at = startMs + durationMs
-        return if (at <= nowMs) PullOutLine.PulledOut(at) else PullOutLine.AfterNow(at)
+        return if (at <= nowMs) PullOutLine.PulledOut(at) else PullOutLine.AfterNow(at, nowMs - durationMs, untilNowMs(startMs, nowMs))
     }
 
     /** Whole minutes in by [nowMs], within what a pouch can stay. */
@@ -181,8 +181,11 @@ sealed interface PullOutLine {
         override val pastOutMs: Long? get() = atMs
     }
 
-    /** A pull-out later than now, which cannot be saved. */
-    data class AfterNow(val atMs: Long) : PullOutLine {
+    /**
+     * A pull-out later than now, which cannot be saved. The ways out: [earlierStartMs] keeps the time in the mouth and
+     * puts the pull-out at now; [untilNowMs] keeps the toss-in, once it is a minute or more ago.
+     */
+    data class AfterNow(val atMs: Long, val earlierStartMs: Long, val untilNowMs: Long?) : PullOutLine {
         override val pastOutMs: Long? get() = null
     }
 }

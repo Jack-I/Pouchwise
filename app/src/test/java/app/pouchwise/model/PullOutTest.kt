@@ -24,7 +24,32 @@ class PullOutTest {
     fun aPullOutLaterThanNowIsShownAsSuch() {
         assertEquals(PullOutLine.PulledOut(start + 35 * min), PouchTiming.pullOutLine(start, 35 * min, 45, start + 40 * min))
         assertEquals(PullOutLine.PulledOut(start + 35 * min), PouchTiming.pullOutLine(start, 35 * min, 45, start + 35 * min))
-        assertEquals(PullOutLine.AfterNow(start + 45 * min), PouchTiming.pullOutLine(start, 45 * min, 45, start + 15 * min))
+        assertEquals(
+            PullOutLine.AfterNow(start + 45 * min, earlierStartMs = start - 30 * min, untilNowMs = 15 * min),
+            PouchTiming.pullOutLine(start, 45 * min, 45, start + 15 * min),
+        )
+    }
+
+    @Test
+    fun anEarlierTossInKeepsTheTimeInTheMouthAndPutsThePullOutAtNow() {
+        val now = start + 37 * min + 20_000
+        val d = 45 * min + 10_000
+        val line = PouchTiming.pullOutLine(start, d, 45, now) as PullOutLine.AfterNow
+        assertEquals(now - d, line.earlierStartMs)
+        assertEquals(PullOutLine.PulledOut(now), PouchTiming.pullOutLine(line.earlierStartMs, d, 45, now))
+    }
+
+    @Test
+    fun untilNowKeepsTheTossInOnceAMinuteHasPassed() {
+        val now = start + 37 * min + 20_000
+        val line = PouchTiming.pullOutLine(start, 45 * min, 45, now) as PullOutLine.AfterNow
+        assertEquals(37 * min + 20_000, line.untilNowMs)
+        assertEquals(PullOutLine.PulledOut(now), PouchTiming.pullOutLine(start, line.untilNowMs!!, 45, now))
+        // Add forgotten keeps whole minutes: out a little before now.
+        assertEquals(PullOutLine.PulledOut(start + 37 * min), PouchTiming.pullOutLine(start, 37 * min, 45, now))
+        val justIn = PouchTiming.pullOutLine(start, min, 45, start + 30_000) as PullOutLine.AfterNow
+        assertNull(justIn.untilNowMs)
+        assertEquals(start + 30_000 - min, justIn.earlierStartMs)
     }
 
     @Test
@@ -32,7 +57,7 @@ class PullOutTest {
         assertEquals(start + 35 * min, PullOutLine.PulledOut(start + 35 * min).pastOutMs)
         assertEquals(start + 45 * min, PullOutLine.ComesOut(start + 45 * min, passed = true).pastOutMs)
         assertNull(PullOutLine.ComesOut(start + 45 * min, passed = false).pastOutMs)
-        assertNull(PullOutLine.AfterNow(start + 45 * min).pastOutMs)
+        assertNull(PullOutLine.AfterNow(start + 45 * min, start - 30 * min, 15 * min).pastOutMs)
     }
 
     @Test
