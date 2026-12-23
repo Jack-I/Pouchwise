@@ -90,6 +90,7 @@
     <string name="forgotten_title">Добавить забытый пауч</string>
     <string name="forgotten_hint">Долгое нажатие на + — добавить забытый</string>
     <string name="put_in_at">Вкинут в</string>
+    <string name="put_in_at_time">Вкинут в %1$s</string>
     <string name="choice_still_in">Ещё во рту</string>
     <string name="choice_pulled_out">Вынут</string>
     <string name="in_the_mouth">Во рту</string>

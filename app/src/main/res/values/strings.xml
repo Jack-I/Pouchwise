@@ -83,6 +83,7 @@
     <string name="forgotten_title">Add a forgotten pouch</string>
     <string name="forgotten_hint">Long-press + to add one you forgot</string>
     <string name="put_in_at">Tossed in at</string>
+    <string name="put_in_at_time">Tossed in at %1$s</string>
     <string name="choice_still_in">Still in</string>
     <string name="choice_pulled_out">Pulled out</string>
     <string name="in_the_mouth">In the mouth</string>
