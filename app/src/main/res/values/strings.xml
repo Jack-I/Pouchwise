@@ -86,6 +86,7 @@
     <string name="choice_still_in">Still in</string>
     <string name="choice_pulled_out">Pulled out</string>
     <string name="in_the_mouth">In the mouth</string>
+    <string name="until_now">Until now</string>
     <string name="unit_min">min</string>
     <string name="counts_as_out_at">Counts as out at %1$s</string>
     <string name="counted_as_out_at">Counted as out at %1$s</string>

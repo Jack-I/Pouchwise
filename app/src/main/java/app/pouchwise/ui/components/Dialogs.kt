@@ -341,20 +341,27 @@ fun TimeDialog(
     }
 }
 
-/** Minutes in the mouth on one drum that stops at 1 and at [PouchTiming.MAX_POUCH_MINUTES]. */
+/** Minutes in the mouth on one drum that stops at 1 and at [PouchTiming.MAX_POUCH_MINUTES]; [onUntilNow] adds Until now. */
 @Composable
-private fun MinutesDialog(initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+private fun MinutesDialog(initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit, onUntilNow: (() -> Unit)? = null) {
     var minutes by rememberSaveable { mutableIntStateOf(initial.coerceIn(1, PouchTiming.MAX_POUCH_MINUTES)) }
     val label = stringResource(R.string.in_the_mouth)
-    WheelDialog(label, onDismiss, onOk = { onConfirm(minutes) }) {
+    val untilNow: (@Composable () -> Unit)? = onUntilNow?.let { { TextButton(onClick = it) { Text(stringResource(R.string.until_now)) } } }
+    WheelDialog(label, onDismiss, onOk = { onConfirm(minutes) }, extra = untilNow) {
         Wheel(1..PouchTiming.MAX_POUCH_MINUTES, minutes, label, loops = false, text = { String.format(Locale.getDefault(), "%d", it) }) { minutes = it }
         Text(stringResource(R.string.unit_min), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
-/** A dialog that fits narrow screens, with drums in a row between the title and Cancel / OK. */
+/** A dialog that fits narrow screens, with drums in a row between the title and Cancel / OK; [extra] goes left of them. */
 @Composable
-private fun WheelDialog(title: String, onDismiss: () -> Unit, onOk: () -> Unit, drums: @Composable RowScope.() -> Unit) {
+private fun WheelDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    onOk: () -> Unit,
+    extra: (@Composable () -> Unit)? = null,
+    drums: @Composable RowScope.() -> Unit,
+) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
@@ -366,7 +373,9 @@ private fun WheelDialog(title: String, onDismiss: () -> Unit, onOk: () -> Unit, 
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, content = drums)
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // Cancel and OK keep their width; the extra button gets what is left and wraps its text.
+                    Box(Modifier.weight(1f)) { extra?.invoke() }
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                     TextButton(onClick = onOk) { Text(stringResource(R.string.ok)) }
                 }
@@ -484,14 +493,11 @@ fun EntryDialog(
     // A pouch still in offers its minutes so far, should it be set as pulled out.
     val initialMinutes = rememberSaveable { durationMs?.let { (it / 60_000L).toInt() } ?: PouchTiming.minutesIn(startMs, System.currentTimeMillis()) }
     var minutes by rememberSaveable { mutableIntStateOf(initialMinutes) }
+    // The exact time behind the minutes, seconds included: the entry's own, or the one Until now set.
+    var exact by rememberSaveable { mutableStateOf(durationMs?.let { initialMinutes to it }) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
     var pickMinutes by rememberSaveable { mutableStateOf(false) }
-    // Untouched minutes keep the exact time, seconds included.
-    val newDurationMs = when {
-        stillIn -> null
-        durationMs != null && minutes == initialMinutes -> durationMs
-        else -> minutes * 60_000L
-    }
+    val newDurationMs = PouchTiming.editedDurationMs(stillIn, minutes, exact)
     val line = PouchTiming.pullOutLine(start, newDurationMs, pouchMinutes, System.currentTimeMillis())
 
     AlertDialog(
@@ -539,7 +545,22 @@ fun EntryDialog(
         )
     }
     if (pickMinutes) {
-        MinutesDialog(minutes, onDismiss = { pickMinutes = false }, onConfirm = { minutes = it; pickMinutes = false })
+        val untilNowOffered = PouchTiming.untilNowMs(start, System.currentTimeMillis()) != null
+        MinutesDialog(
+            minutes,
+            onDismiss = { pickMinutes = false },
+            onConfirm = { minutes = it; pickMinutes = false },
+            onUntilNow = if (!untilNowOffered) null else {
+                {
+                    PouchTiming.untilNowMs(start, System.currentTimeMillis())?.let { ms ->
+                        val m = (ms / 60_000L).toInt()
+                        minutes = m
+                        exact = m to ms
+                    }
+                    pickMinutes = false
+                }
+            },
+        )
     }
 }
 

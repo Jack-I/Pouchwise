@@ -93,6 +93,7 @@
     <string name="choice_still_in">Ещё во рту</string>
     <string name="choice_pulled_out">Вынут</string>
     <string name="in_the_mouth">Во рту</string>
+    <string name="until_now">До сейчас</string>
     <string name="unit_min">мин</string>
     <string name="counts_as_out_at">Выйдет сам в %1$s</string>
     <string name="counted_as_out_at">Считается вынутым с %1$s</string>
