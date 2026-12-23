@@ -499,10 +499,13 @@ fun EntryDialog(
     var pickMinutes by rememberSaveable { mutableStateOf(false) }
     val newDurationMs = PouchTiming.editedDurationMs(stillIn, minutes, exact)
     val line = PouchTiming.pullOutLine(start, newDurationMs, pouchMinutes, System.currentTimeMillis())
-    fun setUntilNow(ms: Long) {
-        val m = (ms / 60_000L).toInt()
-        minutes = m
-        exact = m to ms
+    // Out at this moment, seconds kept while the minutes stay; nothing once a pouch could not stay that long.
+    fun setUntilNow() {
+        PouchTiming.untilNowMs(start, System.currentTimeMillis())?.let { ms ->
+            val m = (ms / 60_000L).toInt()
+            minutes = m
+            exact = m to ms
+        }
     }
 
     AlertDialog(
@@ -525,7 +528,7 @@ fun EntryDialog(
                     onPickMinutes = { pickMinutes = true },
                     line = line,
                     onEarlierStart = { start = it },
-                    onUntilNow = { setUntilNow(it) },
+                    onUntilNow = { setUntilNow() },
                 )
                 Spacer(Modifier.height(14.dp))
                 FeltAnswers(answers, start, line.pastOutMs) { answers = it }
@@ -559,7 +562,7 @@ fun EntryDialog(
             onConfirm = { minutes = it; pickMinutes = false },
             onUntilNow = if (!untilNowOffered) null else {
                 {
-                    PouchTiming.untilNowMs(start, System.currentTimeMillis())?.let { setUntilNow(it) }
+                    setUntilNow()
                     pickMinutes = false
                 }
             },
@@ -569,7 +572,7 @@ fun EntryDialog(
 
 /**
  * When a pouch went in, and still in or out after how many minutes, with the line on what that makes. A pull-out later
- * than now gets its two ways out: [onEarlierStart] with the toss-in, [onUntilNow] with the time in the mouth.
+ * than now gets its two ways out: [onEarlierStart] with the toss-in its button shows, [onUntilNow] counting to the tap.
  */
 @Composable
 private fun PouchTimesFields(
@@ -581,7 +584,7 @@ private fun PouchTimesFields(
     onPickMinutes: () -> Unit,
     line: PullOutLine,
     onEarlierStart: (Long) -> Unit,
-    onUntilNow: (Long) -> Unit,
+    onUntilNow: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.put_in_at), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -624,8 +627,8 @@ private fun PouchTimesFields(
             OutlinedButton(onClick = { onEarlierStart(line.earlierStartMs) }) {
                 Text(stringResource(R.string.put_in_at_time, Fmt.time(line.earlierStartMs)))
             }
-            line.untilNowMs?.let { ms ->
-                OutlinedButton(onClick = { onUntilNow(ms) }) { Text(stringResource(R.string.until_now)) }
+            if (line.untilNowMs != null) {
+                OutlinedButton(onClick = onUntilNow) { Text(stringResource(R.string.until_now)) }
             }
         }
     }
@@ -715,7 +718,9 @@ fun ForgottenPouchDialog(
                     onPickMinutes = { pickMinutes = true },
                     line = line,
                     onEarlierStart = { times = times.withStart(it) },
-                    onUntilNow = { times = times.withMinutes((it / 60_000L).toInt()) },
+                    onUntilNow = {
+                        PouchTiming.untilNowMs(times.startMs, System.currentTimeMillis())?.let { times = times.withMinutes((it / 60_000L).toInt()) }
+                    },
                 )
                 Spacer(Modifier.height(14.dp))
                 FeltAnswers(answers, times.startMs, line.pastOutMs) { answers = it }
