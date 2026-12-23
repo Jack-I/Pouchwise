@@ -22,7 +22,7 @@ android {
         applicationId = "app.pouchwise"
         minSdk = 26
         targetSdk = 36
-        versionCode = 69
+        versionCode = 70
         versionName = "1.0.3"
     }
 
